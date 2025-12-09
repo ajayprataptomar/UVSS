@@ -1,15 +1,13 @@
-# Image Stitching Script (stiching2.py)
+# UVSS Image Stitching Script
 
-A Python script that intelligently stitches consecutive image frames into a panoramic image using camera calibration, adaptive motion filtering, and feather blending.
+A Python script that intelligently stitches consecutive image frames into a panoramic image using camera calibration, adaptive motion filtering, and seam-based blending.
 
 ## Overview
 
 This script processes a sequence of overlapping images to create a seamless panoramic result. It handles:
-- Fisheye lens distortion correction
-- Perspective and skew transformation
-- Smart duplicate frame removal using perceptual hashing
-- Motion-aware frame filtering
-- Feather-blended image stitching
+- Fisheye lens distortion correction (if calibration data is provided)
+- Adaptive motion filtering for duplicate frame removal
+- Seam-based blending for clean transitions between strips
 
 ## Requirements
 
@@ -24,146 +22,65 @@ pip install opencv-python numpy
 
 ## Prerequisites
 
-Before running the script, you need:
+Before running the script, ensure you have:
 
-1. **Input images** in the `images/` folder (JPG format, sorted by sequence)
-2. **Camera calibration file** (`calibration_values.npz`) containing:
-   - `K`: Camera intrinsic matrix
-   - `D`: Distortion coefficients
-   - `angle`: Rotation angle
-   - `scale`: Scale factor
-   - `skewx`, `skewy`: Perspective skew parameters
+1.  **Input images** in the `images/` folder (JPG format, sorted by sequence).
+2.  **Optional: Camera calibration file** (`calibration_values.npz`) containing `K` (intrinsic matrix) and `D` (distortion coefficients) if fisheye correction is needed.
 
 ## Usage
 
+Tunable parameters are located in `config.py`. Modify this file to adjust processing settings.
+
 ```bash
-python3 stiching2.py
+python3 stitching.py
 ```
 
 ### What it does:
 
-1. **Loads calibration** from `calibration_values.npz`
-2. **Filters frames** using perceptual hashing and adaptive thresholding
-3. **Processes images**:
-   - Applies rotation and perspective transform
-   - Removes fisheye distortion
-   - Crops black borders
-4. **Stitches frames** with feather blending
-5. **Outputs** final panorama to `stitched_result_final_25.jpg`
+1.  **Loads configuration** from `config.py`.
+2.  **Loads and preprocesses strips** from the `cropped/` folder.
+3.  **Filters frames** based on content difference.
+4.  **Builds panorama** using seam-based blending.
+5.  **Outputs** the final panorama to the `output_configs/` directory with a dynamically generated filename.
 
-## Configuration
+## Configuration (`config.py`)
 
-Edit these variables in the script to customize:
+All tunable parameters for the stitching process are centralized in `config.py`. This includes:
 
-```python
-input_folder = "images"                    # Input image directory
-output_folder = "cropped"                  # Output cropped images
-stitched_output = "stitched_result_final_25.jpg"  # Final output filename
-```
+-   **File Paths**: `SOURCE_FOLDER`, `CROP_FOLDER`, `CALIBRATION_FILE`
+-   **Processing Flags**: `USE_MULTIPROCESSING`
+-   **Image Preprocessing**: `TARGET_WIDTH`, `TARGET_HEIGHT`, `CROP_RECTANGLE`, `STRIP_CROP_LEFT`, `STRIP_CROP_RIGHT`, `VERTICAL_CROP_TOP`, `VERTICAL_CROP_BOTTOM`
+-   **Feature Detection and Matching**: `ORB_FEATURES`, `LOWE_RATIO_THRESH`, `RANSAC_REPROJ_THRESH`
+-   **Stitching**: `STITCHING_DIRECTION`
+-   **Post-processing**: `BRIGHTNESS_ADJUSTMENT`, `CONTRAST_ADJUSTMENT`, `SATURATION_ADJUSTMENT`
 
-## Key Functions
+**To modify parameters**, simply edit the corresponding values in `config.py`.
 
-### `phash(image, size=16)`
-Computes a 16x16 perceptual hash using DCT (Discrete Cosine Transform) to identify duplicate or similar frames.
+## Output Management (`output_configs/`)
 
-### `hash_diff(h1, h2)`
-Calculates the Hamming distance between two perceptual hashes as a normalized difference (0-1).
+All generated stitched images and the `config.py` file used to produce them are saved in the `output_configs/` directory.
 
-### `adaptive_threshold(prev_img, curr_img, base_thresh=0.015)`
-Dynamically adjusts the duplicate detection threshold based on motion level between frames:
-- Higher motion → higher threshold (keep more frames)
-- Lower motion → lower threshold (remove duplicates)
+### Output Naming Convention
 
-### `apply_transform(image)`
-Applies the full image transformation pipeline:
-1. Rotation and scale
-2. Perspective transform (skew correction)
-3. Fisheye lens undistortion
+Output files are named dynamically to reflect the key tunable parameters used for their generation. This ensures traceability and reproducibility.
 
-### `crop_black_borders(image)`
-Removes black borders created by the transformation and undistortion processes.
+**Example Filename:**
+`stitched_SCL15_SCR15_VCT0.16_VCB0.2_OF2000_LRT0.7_RRT5.0.jpg`
 
-### `blend_images(img1, img2, overlap=14)`
-Blends two overlapping images using feather blending:
-- Uses cosine-weighted alpha curve for smooth transitions
-- Overlap region (default 14 pixels) is blended smoothly
-- Produces seamless panorama without visible seams
+A corresponding configuration file, e.g., `config_SCL15_SCR15_VCT0.16_VCB0.2_OF2000_LRT0.7_RRT5.0.py`, is also saved, containing the exact `config.py` content used for that specific run.
 
-## Output
+### Tracking Configurations
 
-The script generates:
-
-- **`cropped/` folder**: Individual processed frames (cropped_000.jpg, cropped_001.jpg, etc.)
-- **`stitched_result_final_25.jpg`**: Final stitched panoramic image
-
-## Example Output
-
-```
-Loaded calibration:
-  Angle=2.5, Scale=1.0, SkewX=0.1, SkewY=0.05
-Frame 1: phash_diff=0.1234, motion=0.0450, threshold=0.0142
-Frame 2: phash_diff=0.0089, motion=0.0025, threshold=0.0150
-Skipped duplicate/static frame: images/frame_002.jpg
-...
-Kept 38 / 50 unique frames (motion-aware filtering)
-Saved corrected: cropped/cropped_000.jpg
-...
-Final stitched image saved as: stitched_result_final_25.jpg
-```
-
-## Parameters Explained
-
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| `base_thresh` | 0.015 | Base perceptual hash difference threshold |
-| `motion_level` | 0.02 | Maximum motion level to skip frame |
-| `overlap` | 14 | Pixels of overlap for blending |
-| `margin` | 3 | Border margin when cropping black edges |
-
-## Tuning Tips
-
-### For better stitching quality:
-- Increase `overlap` value (use 20-30 for more blending)
-- Ensure images have 20-50% overlap between frames
-- Check calibration parameters are accurate
-
-### For faster processing:
-- Decrease `overlap` value
-- Reduce input image resolution
-- Filter out more frames (lower `base_thresh`)
-
-### For different motion scenarios:
-- Static scenes: Lower `base_thresh` to remove duplicates
-- Fast motion: Raise `base_thresh` to keep more frames
-- Adjust `motion_level` threshold accordingly
-
-## Troubleshooting
-
-| Issue | Solution |
-|-------|----------|
-| FileNotFoundError: calibration_values.npz | Generate calibration file first using calibration tool |
-| No images found | Place JPG images in `images/` folder |
-| Poor stitching quality | Check frame overlap, verify calibration, increase `overlap` parameter |
-| Visible seams in output | Increase `overlap` value for more blending |
-| Black borders in output | Adjust `margin` parameter in `crop_black_borders()` |
+The `output_configs/README.md` file within this directory provides a log of all generated outputs and the specific parameter configurations used for each.
 
 ## Technical Details
 
-### Perceptual Hashing
-Uses DCT-based hashing to create image fingerprints that are robust to minor variations while detecting significant changes.
+### Seam-Based Blending
+Uses optimal seam finding in overlap regions to create clean, artifact-free transitions between image strips. Each pixel in the final panorama comes from exactly one source strip, avoiding blurring.
 
-### Adaptive Thresholding
-Automatically adjusts duplicate detection sensitivity based on inter-frame motion, preventing loss of important frames during fast motion while eliminating true duplicates.
-
-### Feather Blending
-Uses cosine-weighted alpha curves in the overlap region for mathematically smooth transitions without visible blending artifacts.
-
-## Performance Notes
-
-- Processing time depends on image count and resolution
-- Memory usage scales with image dimensions and overlap size
-- Output quality improves with calibration accuracy
+### Perceptual Difference Filtering
+Removes duplicate or highly similar frames by computing normalized differences, ensuring only unique visual information is stitched.
 
 ## Author Notes
 
-This script is optimized for vehicle camera footage stitching with fisheye lens correction. It may need adjustment for other camera types or scenarios.
+This script is optimized for vehicle camera footage stitching. Adjustments may be needed for different camera types or scenarios.
