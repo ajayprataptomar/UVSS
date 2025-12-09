@@ -5,32 +5,32 @@ Tunable parameters for the UVSS image stitching pipeline.
 # --- File Paths ---
 SOURCE_FOLDER = 'images'
 CROP_FOLDER = 'cropped'
-OUTPUT_IMAGE_NAME = 'stitched_output.jpg'
-FINAL_OUTPUT_IMAGE_NAME = 'final_corrected.jpg'
 CALIBRATION_FILE = 'calibration_values.npz'
 
-# --- Processing Flags ---
-USE_MULTIPROCESSING = True
+# --- Frame Filtering ---
+MIN_DISPLACEMENT_THRESHOLD = 40  # pixels
+CONFIDENCE_THRESHOLD = 0.25
+
+# --- Feature Detection (ORB) ---
+ORB_FEATURES = 1000
+SCALE_FACTOR = 1.2
+N_LEVELS = 8
+LOWE_RATIO_THRESH = 0.75
+
+# --- Optical Flow (Lucas-Kanade) ---
+LK_WIN_SIZE = (21, 21)
+LK_MAX_LEVEL = 3
 
 # --- Image Preprocessing ---
-TARGET_WIDTH = 1920
-TARGET_HEIGHT = 1080
-CROP_RECTANGLE = (0, 0, 1920, 1080)  # (x_start, y_start, x_end, y_end)
 STRIP_CROP_LEFT = 15
 STRIP_CROP_RIGHT = 15
 VERTICAL_CROP_TOP = 0.16
 VERTICAL_CROP_BOTTOM = 0.20
 
+# --- Blending ---
+DEFAULT_OVERLAP = 14
+FEATHER_WIDTH = 5
 
-# --- Feature Detection and Matching ---
-ORB_FEATURES = 2000
-LOWE_RATIO_THRESH = 0.7
-RANSAC_REPROJ_THRESH = 5.0
-
-# --- Stitching ---
-STITCHING_DIRECTION = 'horizontal' # 'horizontal' or 'vertical'
-
-# --- Post-processing ---
-BRIGHTNESS_ADJUSTMENT = 1.0  # Multiplier (1.0 = no change)
-CONTRAST_ADJUSTMENT = 1.0   # Multiplier (1.0 = no change)
-SATURATION_ADJUSTMENT = 1.0 # Multiplier (1.0 = no change)
+# --- Output ---
+OUTPUT_DIR = "output_configs"
+IMAGE_QUALITY = 95
