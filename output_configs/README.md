@@ -47,3 +47,11 @@ Where:
 For example, an output file named `stitched_SCL15_SCR15_VCT0.16_VCB0.20_OF2000_LRT0.7_RRT5.0.jpg` would indicate the use of the default parameters for these values.
 
 A corresponding `config_SCL15_SCR15_VCT0.16_VCB0.20_OF2000_LRT0.7_RRT5.0.py` file will also be saved alongside the image, containing the exact `config.py` content used for that specific run.
+
+## Used Parameter Configurations
+
+This section provides a log of the parameter configurations that have been used to generate outputs. Each entry corresponds to a generated image and its associated configuration file.
+
+| `STRIP_CROP_LEFT` | `STRIP_CROP_RIGHT` | `VERTICAL_CROP_TOP` | `VERTICAL_CROP_BOTTOM` | `ORB_FEATURES` | `LOWE_RATIO_THRESH` | `RANSAC_REPROJ_THRESH` | Output File |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 15   | 15   | 0.16 | 0.2  | 2000 | 0.7  | 5.0  | [stitched_SCL15_SCR15_VCT0.16_VCB0.2_OF2000_LRT0.7_RRT5.0.jpg](stitched_SCL15_SCR15_VCT0.16_VCB0.2_OF2000_LRT0.7_RRT5.0.jpg) |
