@@ -8,8 +8,9 @@ CROP_FOLDER = 'cropped'
 CALIBRATION_FILE = 'calibration_values.npz'
 
 # --- Frame Filtering ---
-MIN_DISPLACEMENT_THRESHOLD = 40  # pixels
+MIN_DISPLACEMENT_THRESHOLD = 30  # pixels
 CONFIDENCE_THRESHOLD = 0.25
+PHASH_SIMILARITY_THRESHOLD = 0.95
 
 # --- Feature Detection (ORB) ---
 ORB_FEATURES = 1000

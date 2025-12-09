@@ -80,6 +80,39 @@ def calculate_displacement(prev_img, curr_img):
 
     return np.median(dx), confidence
 
+def phash(image, size=16):
+    """
+    Computes a perceptual hash of an image.
+
+    Args:
+        image (np.ndarray): The input image.
+        size (int): The size of the hash.
+
+    Returns:
+        np.ndarray: The perceptual hash.
+    """
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    resized = cv2.resize(gray, (size, size), interpolation=cv2.INTER_AREA)
+    dct = cv2.dct(np.float32(resized))
+    dct_low_freq = dct[:8, :8]
+    median = np.median(dct_low_freq)
+    hash_bits = (dct_low_freq > median).flatten()
+    return hash_bits
+
+def hash_diff(h1, h2):
+    """
+    Calculates the normalized difference between two perceptual hashes.
+
+    Args:
+        h1 (np.ndarray): The first hash.
+        h2 (np.ndarray): The second hash.
+
+    Returns:
+        float: The normalized difference (0 to 1).
+    """
+    return np.count_nonzero(h1 != h2) / len(h1)
+
+
 def detect_overlap(img1, img2):
     """
     Detects the horizontal overlap between two images using ORB features and
@@ -191,6 +224,8 @@ def blend_with_seam(panorama, new_strip, overlap):
     h = min(panorama.shape[0], new_strip.shape[0])
     panorama = panorama[:h]
     new_strip = new_strip[:h]
+    
+    overlap = min(overlap, new_strip.shape[1])
 
     if overlap <= 5:
         return np.concatenate([panorama, new_strip[:,-int(new_strip.shape[1]-overlap):]], axis=1)
@@ -240,18 +275,27 @@ def main():
     print(f"      Loaded {len(strips)} strips")
     print(f"      Strip dimensions: {target_w}w x {target_h}h")
 
-    # Frame selection using cumulative displacement
-    print("\n[2/4] Filtering frames based on vehicle movement...")
+    # Frame selection using multi-layer filtering
+    print("\n[2/4] Filtering frames based on similarity and vehicle movement...")
     kept_frames = [strips[0]]
     cumulative_displacement = 0
     prev_gray = cv2.cvtColor(strips[0], cv2.COLOR_BGR2GRAY)
+    prev_hash = phash(strips[0])
 
     for i in range(1, len(strips)):
         curr_gray = cv2.cvtColor(strips[i], cv2.COLOR_BGR2GRAY)
-        displacement, confidence = calculate_displacement(prev_gray, curr_gray)
+        curr_hash = phash(strips[i])
         
-        cumulative_displacement += displacement
+        # 1. Exact duplicate check
+        similarity = 1 - hash_diff(prev_hash, curr_hash)
+        if similarity > config.PHASH_SIMILARITY_THRESHOLD:
+            print(f"  Frame {i:02d}: SKIPPED (phash similarity: {similarity:.2f})")
+            continue
 
+        # 2. Displacement check
+        displacement, confidence = calculate_displacement(prev_gray, curr_gray)
+        cumulative_displacement += displacement
+        
         print(f"  Frame {i:02d}: Moved {displacement:.1f}px (Confidence: {confidence:.2f}), Cumulative: {cumulative_displacement:.1f}px")
 
         if abs(cumulative_displacement) >= config.MIN_DISPLACEMENT_THRESHOLD and confidence > config.CONFIDENCE_THRESHOLD:
@@ -260,6 +304,7 @@ def main():
             print(f"    -> KEPT frame {i}")
         
         prev_gray = curr_gray
+        prev_hash = curr_hash
     
     print(f"      Kept {len(kept_frames)} / {len(strips)} unique frames.")
     strips = kept_frames
